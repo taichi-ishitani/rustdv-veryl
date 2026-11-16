@@ -9,11 +9,11 @@
 use rustdv::prelude::*;
 use rustdv_veryl::{
     ClockingTimeout, changed, changed_within, clocking, edge, modport, negedge, posedge,
-    posedge_within, tick,
+    posedge_within, tick, tick_until, tick_while,
 };
 use smallvec::smallvec;
 use veryl_component::Value;
-use veryl_component::testing::MockSim;
+use veryl_component::testing::{MockSim, RefDir};
 
 rustdv_veryl::export!("rustdv_tb");
 
@@ -64,6 +64,20 @@ async fn tick_drives_and_samples(ctx: RustdvCtx) -> std::result::Result<(), Test
 }
 
 #[rustdv::test]
+async fn drive_drives_without_an_edge(ctx: RustdvCtx) -> std::result::Result<(), TestError> {
+    let mut cb = cb(&ctx)?;
+    tick!(cb);
+    cb.d = 9;
+    cb.drive();
+    // Wait for the edge outside the clocking block, which drives nothing
+    // more: the design has `d` only if `drive` drove it.
+    let dut = ctx.dut();
+    dut.signal("clk")?.rising_edge().await;
+    let q = dut.signal("q")?.get_u8()?;
+    check(q == 9, || format!("q = {q}, expected 9"))
+}
+
+#[rustdv::test]
 async fn waits_return_at_the_matching_edge(ctx: RustdvCtx) -> std::result::Result<(), TestError> {
     let mut cb = cb(&ctx)?;
     tick!(cb);
@@ -89,7 +103,33 @@ async fn waits_return_at_the_matching_edge(ctx: RustdvCtx) -> std::result::Resul
     check(cb.cnt == now, || format!("wait: cnt moved to {}", cb.cnt))?;
     let target = now.wrapping_add(3);
     cb.wait(|c| c.cnt == target).await;
-    check(cb.cnt == target, || format!("wait: cnt = {}", cb.cnt))
+    check(cb.cnt == target, || format!("wait: cnt = {}", cb.cnt))?;
+
+    // `tick_until` and `tick_while` tick at least once, even when the
+    // condition would end them at once.
+    let now = cb.cnt;
+    tick_until!(cb.cnt % 2 == now % 2);
+    check(cb.cnt == now.wrapping_add(2), || {
+        format!(
+            "tick_until: cnt = {}, expected {}",
+            cb.cnt,
+            now.wrapping_add(2)
+        )
+    })?;
+    let now = cb.cnt;
+    tick_while!(cb.cnt < now.wrapping_add(3));
+    check(cb.cnt == now.wrapping_add(3), || {
+        format!(
+            "tick_while: cnt = {}, expected {}",
+            cb.cnt,
+            now.wrapping_add(3)
+        )
+    })?;
+    let now = cb.cnt;
+    tick_while!(cb.cnt == now.wrapping_add(100));
+    check(cb.cnt == now.wrapping_add(1), || {
+        format!("tick_while: cnt = {}, expected one tick", cb.cnt)
+    })
 }
 
 #[rustdv::test]
@@ -239,7 +279,7 @@ fn clocking_blocks() {
         "bus",
         "pair_if",
         "tb",
-        &[("req", true, &[8]), ("ack", false, &[8])],
+        &[("req", RefDir::Output, &[8]), ("ack", RefDir::Input, &[8])],
     );
     register(&mut sim, &mut tb, "set_interface", "bus", bus);
 
@@ -268,7 +308,7 @@ fn clocking_blocks() {
 
     let logs = sim.logs().join("\n");
     assert!(
-        !sim.failed() && logs.contains("found 6 test(s)") && logs.contains("REGRESSION: PASS"),
+        !sim.failed() && logs.contains("found 7 test(s)") && logs.contains("REGRESSION: PASS"),
         "failures: {:?}\n{logs}",
         sim.failures()
     );

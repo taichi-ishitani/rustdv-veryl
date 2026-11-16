@@ -322,6 +322,15 @@ fn expand_clocking(attr: TokenStream2, item: &mut ItemStruct) -> syn::Result<Tok
                 #rt::tick(self).await
             }
 
+            /// Drives the outputs changed since the last tick now, without
+            /// waiting for an edge: right after an edge, to change what the
+            /// design sees at the next one without waiting for it (bring a
+            /// bus to idle at the end of a transfer, or during a reset).
+            /// A later assignment before the next edge still wins.
+            #vis fn drive(&mut self) {
+                #rt::drive(self)
+            }
+
             /// Waits until `f` goes from false to true at a clock edge.
             #vis fn posedge<'a>(
                 &'a mut self,
@@ -360,6 +369,24 @@ fn expand_clocking(attr: TokenStream2, item: &mut ItemStruct) -> syn::Result<Tok
                 f: impl FnMut(&Self) -> bool + 'a,
             ) -> #rt::Wait<'a, Self> {
                 #rt::waits::wait(self, f)
+            }
+
+            /// Ticks, and goes on ticking until `f` holds at an edge
+            /// (`@(cb iff f)`): at least one tick, even if `f` already holds.
+            #vis fn tick_until<'a>(
+                &'a mut self,
+                f: impl FnMut(&Self) -> bool + 'a,
+            ) -> #rt::Wait<'a, Self> {
+                #rt::waits::tick_until(self, f)
+            }
+
+            /// Ticks, and goes on ticking while `f` holds at an edge
+            /// (`do @(cb); while (f)`): at least one tick.
+            #vis fn tick_while<'a>(
+                &'a mut self,
+                f: impl FnMut(&Self) -> bool + 'a,
+            ) -> #rt::Wait<'a, Self> {
+                #rt::waits::tick_while(self, f)
             }
         }
 
@@ -552,6 +579,25 @@ fn expand_wait_within(method: &str, input: TokenStream) -> TokenStream {
     .into()
 }
 
+/// Ticks, and goes on ticking until a `bool` over a clocking block holds at
+/// an edge, like SystemVerilog's `@(cb iff (cb.bus.ready))`:
+/// `tick_until!(cb.bus.ready)`. It ticks at least once, even if the
+/// condition already holds, so a loop of them sees each edge it holds at
+/// once. It stands for `cb.tick_until(|c| c.bus.ready).await`; it never
+/// times out, `tick_until_within!` limits the wait.
+#[proc_macro]
+pub fn tick_until(input: TokenStream) -> TokenStream {
+    expand_wait("tick_until", input)
+}
+
+/// Ticks, and goes on ticking while a `bool` over a clocking block holds at
+/// an edge, like SystemVerilog's `do @(cb); while (cb.bus.busy)`:
+/// `tick_while!(cb.bus.busy)`. See `tick_until!`.
+#[proc_macro]
+pub fn tick_while(input: TokenStream) -> TokenStream {
+    expand_wait("tick_while", input)
+}
+
 /// `posedge!` limited to a number of clock edges:
 /// `posedge_within!(cb.bus.done, 8)?`. Returns
 /// `Result<(), ClockingTimeout>`, naming the wait by its expression.
@@ -576,6 +622,18 @@ pub fn edge_within(input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn changed_within(input: TokenStream) -> TokenStream {
     expand_wait_within("changed", input)
+}
+
+/// `tick_until!` limited to a number of clock edges. See `posedge_within!`.
+#[proc_macro]
+pub fn tick_until_within(input: TokenStream) -> TokenStream {
+    expand_wait_within("tick_until", input)
+}
+
+/// `tick_while!` limited to a number of clock edges. See `posedge_within!`.
+#[proc_macro]
+pub fn tick_while_within(input: TokenStream) -> TokenStream {
+    expand_wait_within("tick_while", input)
 }
 
 fn expand(r: syn::Result<TokenStream2>) -> TokenStream {

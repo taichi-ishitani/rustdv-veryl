@@ -270,7 +270,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 [[package]]
 name = "veryl-component"
 version = "0.1.2"
-source = "git+https://github.com/taichi-ishitani/veryl?branch=feat%2Fcomponent-method-ref-args#7e84f7b7bfe003e12d2749fb719d4ce4c09fdf61"
+source = "git+https://github.com/taichi-ishitani/veryl?branch=feat%2Fcomponent-method-ref-args#545858527ef622a2ee1d855189851675d3f03715"
 dependencies = [
  "anyhow",
  "smallvec",
@@ -281,7 +281,7 @@ dependencies = [
 [[package]]
 name = "veryl-component-macros"
 version = "0.1.2"
-source = "git+https://github.com/taichi-ishitani/veryl?branch=feat%2Fcomponent-method-ref-args#7e84f7b7bfe003e12d2749fb719d4ce4c09fdf61"
+source = "git+https://github.com/taichi-ishitani/veryl?branch=feat%2Fcomponent-method-ref-args#545858527ef622a2ee1d855189851675d3f03715"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -291,7 +291,7 @@ dependencies = [
 [[package]]
 name = "veryl-component-sys"
 version = "0.1.2"
-source = "git+https://github.com/taichi-ishitani/veryl?branch=feat%2Fcomponent-method-ref-args#7e84f7b7bfe003e12d2749fb719d4ce4c09fdf61"
+source = "git+https://github.com/taichi-ishitani/veryl?branch=feat%2Fcomponent-method-ref-args#545858527ef622a2ee1d855189851675d3f03715"
 
 [[package]]
 name = "windows-link"

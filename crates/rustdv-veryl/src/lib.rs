@@ -67,7 +67,7 @@ pub mod random;
 pub use clocking::{ClockingTimeout, SignalValue};
 pub use rustdv_veryl_macros::{
     changed, changed_within, clocking, edge, edge_within, modport, negedge, negedge_within,
-    posedge, posedge_within,
+    posedge, posedge_within, tick_until, tick_until_within, tick_while, tick_while_within,
 };
 
 use std::borrow::Cow;
@@ -331,13 +331,18 @@ impl Host {
     }
 
     /// Registers the members of a modport as signals of the scope `name`,
-    /// each under its member name; see [`Host::add_clock`].
+    /// each under its member name; see [`Host::add_clock`]. A clock or a
+    /// reset member is registered as a clock or a reset, so that an
+    /// interface carrying its own clock (`bus.clk`) can clock a clocking
+    /// block.
     pub fn add_interface(&mut self, name: &str, bus: &ModportRef) -> veryl_component::Result<()> {
         for member in bus.members() {
             let path = format!("{name}.{}", member.name);
             match member.port {
                 MemberPort::Input(port) => self.add_input(&path, port)?,
                 MemberPort::Output(port) => self.add_output(&path, port)?,
+                MemberPort::Clock(port) => self.add_clock(&path, port)?,
+                MemberPort::Reset(port) => self.add_reset(&path, port)?,
             }
         }
         Ok(())

@@ -392,14 +392,21 @@ an expression over the clocking block matches:
 | `edge!(cb.bus.done)` | the `bool` changes either way | `@(edge cb.done)` |
 | `changed!(cb.state)` | the value changes (any `PartialEq`; `(cb.a, cb.b)` for several) | `@(cb.state)` |
 | `cb.wait(\|c\| c.state == 3).await` | the condition holds; at once if it already does | `wait (cb.state == 3)` |
+| `tick_until!(cb.bus.ready)` | the condition holds, after at least one tick | `@(cb iff (cb.ready))` |
+| `tick_while!(cb.bus.busy)` | the condition does not hold, after at least one tick | `do @(cb); while (cb.busy)` |
 
 The expression starts from the clocking block variable and may be any
 expression over it (`posedge!(cb.cnt % 4 == 0)`). The macros stand for the
 methods of the same name, which take a closure instead
 (`cb.posedge(|c| c.bus.done).await`).
 
+`tick_until!` and `tick_while!` tick even when the condition would end them
+at once, so a monitor looping on `tick_until!(cb.bus.valid && cb.bus.ready)`
+sees each handshake once, also when they come back to back.
+
 These waits never time out. The `_within` forms — `posedge_within!`,
-`negedge_within!`, `edge_within!` and `changed_within!` — take a number of
+`negedge_within!`, `edge_within!`, `changed_within!`, `tick_until_within!` and
+`tick_while_within!` — take a number of
 edges after the expression and return `Result<(), ClockingTimeout>`, which `?`
 turns into a test failure naming the expression:
 
@@ -409,6 +416,14 @@ posedge_within!(cb.bus.done, 8)?; // "`cb.bus.done` not seen within 8 cycles"
 
 The methods take the limit as `.within(n)`, and `.label(...)` to name the
 wait in the message: `cb.posedge(|c| c.bus.done).within(8).label("done").await?`.
+
+`cb.drive()` drives the outputs assigned since the last tick at once, without
+waiting for an edge. Right after an edge it changes what the design sees at
+the next one without spending a cycle: a driver ending a transfer brings the
+bus to idle with it, and the next transfer, if it starts before the edge,
+overrides that idle with its own setup (the last value assigned before an
+edge wins). It also drives outputs while the clock is stopped, as during a
+reset.
 
 The clocking blocks use only rustdv's handles, which stay available for
 anything else: `dut.signal("x")?` gives a `LogicHandle` to read and write

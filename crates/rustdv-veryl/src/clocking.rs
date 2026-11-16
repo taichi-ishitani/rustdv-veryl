@@ -235,6 +235,12 @@ macro_rules! tick {
     };
 }
 
+/// Drives the changed outputs now, without waiting for an edge.
+#[doc(hidden)]
+pub fn drive<C: ClockingBlock>(c: &mut C) {
+    c.__store();
+}
+
 /// Drives the changed outputs, waits for the rising clock edge and samples
 /// every input.
 #[doc(hidden)]
@@ -428,5 +434,19 @@ pub mod waits {
         f: impl FnMut(&C) -> bool + 'a,
     ) -> Wait<'a, C> {
         Wait::new(c, true, Box::new(f))
+    }
+
+    pub fn tick_until<'a, C: ClockingBlock + 'a>(
+        c: &'a mut C,
+        f: impl FnMut(&C) -> bool + 'a,
+    ) -> Wait<'a, C> {
+        Wait::new(c, false, Box::new(f))
+    }
+
+    pub fn tick_while<'a, C: ClockingBlock + 'a>(
+        c: &'a mut C,
+        mut f: impl FnMut(&C) -> bool + 'a,
+    ) -> Wait<'a, C> {
+        Wait::new(c, false, Box::new(move |c| !f(c)))
     }
 }
